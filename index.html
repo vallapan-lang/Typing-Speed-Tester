@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Typing speed tester</title>
+<meta name="claude:search" content="A typing speed test. Choose 15, 30 or 60 seconds, type the passage, and see words per minute and accuracy update live. Mistyped letters are highlighted and your best score is kept in your browser.">
+<style>
+:root{color-scheme:light;--bg:#e9eef3;--paper:#fff;--ink:#17233a;--dim:#8a96a8;--hi:#2455d6;--bad:#c4282f;--badbg:#fbdcde;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#131a28;--paper:#1c2537;--ink:#e8edf6;--dim:#72809a;--hi:#82a5ff;--bad:#ff8a8f;--badbg:#4d2430}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#131a28;--paper:#1c2537;--ink:#e8edf6;--dim:#72809a;--hi:#82a5ff;--bad:#ff8a8f;--badbg:#4d2430}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+main{max-width:46rem;margin:0 auto;padding:2rem 1rem}
+h1{font-size:1.4rem;margin:0 0 1.5rem}
+.row{display:flex;flex-wrap:wrap;gap:.5rem 2rem;align-items:end;margin-bottom:1rem}
+.row b{display:block;font-size:2.6rem;font-variant-numeric:tabular-nums;color:var(--hi);line-height:1.1}
+button{font:inherit;padding:.5rem .9rem;border:1px solid var(--dim);border-radius:6px;background:none;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+#box{position:relative;background:var(--paper);border-radius:10px;padding:1.25rem;margin-bottom:1rem;border:2px solid transparent}
+#box:focus-within{border-color:var(--hi)}
+#view{height:7.2em;overflow:hidden;font:1.35rem/1.8 ui-monospace,Menlo,Consolas,monospace;color:var(--dim)}
+#view i{font-style:normal}
+.ok{color:var(--ink)}.no{color:var(--bad);background:var(--badbg)}
+.cur{box-shadow:inset 0 -3px var(--hi);color:var(--ink)}
+textarea{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;resize:none;cursor:text}
+</style>
+</head>
+<body>
+<main>
+<h1>Typing speed tester</h1>
+<div class="row" id="times"></div>
+<div class="row">
+<div><b id="t">30</b>seconds left</div>
+<div><b id="w">0</b>words per minute</div>
+<div><b id="a">100%</b>accuracy</div>
+</div>
+<div id="box"><div id="view" aria-hidden="true"></div><textarea id="in" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type the passage shown"></textarea></div>
+<p id="msg" role="status"></p>
+<button id="again">Restart (Esc)</button>
+</main>
+<script>
+const words="the of and to in is you that it he was for on are as with his they at be this have from or one had by word but not what all were we when your can said there use an each which she do how their if will up other about out many then them these so some her would make like him into time has look two more write go see number no way could people my than first water been call who oil its now find long down day did get come made may part".split(" ");
+const $=id=>document.getElementById(id),input=$("in"),view=$("view");
+let len=30,text,start,timer,done,keys,errs,prev;
+const more=n=>Array.from({length:n},()=>words[Math.random()*words.length|0]).join(" ")+" ";
+function add(s){text+=s;for(const c of s){const e=document.createElement("i");e.textContent=c;view.append(e)}}
+function reset(){clearInterval(timer);start=done=0;keys=errs=0;prev="";text="";view.textContent="";add(more(80));input.value="";input.readOnly=false;view.scrollTop=0;$("t").textContent=len;$("w").textContent=0;$("a").textContent="100%";let b;try{b=localStorage.getItem("best"+len)}catch(e){}$("msg").textContent="Click the passage and start typing. The clock starts on your first key."+(b?" Your best: "+b+" WPM.":"");paint();}
+function paint(){const v=input.value,s=view.children;for(let i=0;i<s.length;i++)s[i].className=i<v.length?(v[i]===text[i]?"ok":"no"):i===v.length?"cur":"";const c=s[v.length];if(c)view.scrollTop=c.offsetTop-s[0].offsetTop-c.offsetHeight}
+function stats(){const v=input.value;let good=0;for(let i=0;i<v.length;i++)if(v[i]===text[i])good++;const min=Math.max((Date.now()-start)/60000,1/60);const w=Math.round(good/5/Math.min(min,len/60));$("w").textContent=w;$("a").textContent=(keys?Math.round(100*(keys-errs)/keys):100)+"%";return w}
+function tick(){const left=len-(Date.now()-start)/1000;$("t").textContent=Math.max(0,Math.ceil(left));const w=stats();if(left<=0){clearInterval(timer);done=1;input.readOnly=true;let b=0;try{b=+localStorage.getItem("best"+len)||0;if(w>b)localStorage.setItem("best"+len,w)}catch(e){}$("msg").textContent="Time’s up: "+w+" WPM at "+$("a").textContent+" accuracy."+(w>b?" New best!":b?" Your best: "+b+" WPM.":"")+" Press Esc to try again."}}
+input.oninput=()=>{if(done)return;const v=input.value;if(!start&&v){start=Date.now();timer=setInterval(tick,200)}for(let i=prev.length;i<v.length;i++){keys++;if(v[i]!==text[i])errs++}prev=v;if(text.length-v.length<120)add(more(40));paint();if(start)stats()};
+input.onpaste=e=>e.preventDefault();
+for(const n of [15,30,60]){const b=document.createElement("button");b.textContent=n+" seconds";b.setAttribute("aria-pressed",n===len);b.onclick=()=>{len=n;for(const x of $("times").children)x.setAttribute("aria-pressed",x===b);reset();input.focus()};$("times").append(b)}
+$("times").style.gap=".5rem";
+$("again").onclick=()=>{reset();input.focus()};
+onkeydown=e=>{if(e.key==="Escape"){reset();input.focus()}};
+reset();input.focus();
+</script>
+</body>
+</html>
